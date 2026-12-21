@@ -1,0 +1,1182 @@
+{
+  "metadata": {
+    "prometheus_schema_version": "1.0",
+    "prometheus_schema_release_date": "2026-12-15"
+  },
+  "prometheus_7955": {
+    "normalized_schema": {
+      "labels.alertname": {
+        "col_n": "alertname",
+        "nullable": false
+      },
+      "labels.instance": {
+        "col_n": "instance",
+        "nullable": true
+      },
+      "labels.job": {
+        "col_n": "job",
+        "nullable": true
+      },
+      "labels.name": {
+        "col_n": "name",
+        "nullable": true
+      },
+      "labels.statefulset": {
+        "col_n": "statefulset",
+        "nullable": true
+      },
+      "labels.deployment": {
+        "col_n": "deployment",
+        "nullable": true
+      },
+      "labels.namespace": {
+        "col_n": "namespace",
+        "nullable": true
+      },
+      "labels.daemonset": {
+        "col_n": "daemonset",
+        "nullable": true
+      },
+      "labels.container": {
+        "col_n": "container",
+        "nullable": true
+      },
+      "labels.job_name": {
+        "col_n": "job_name",
+        "nullable": true
+      },
+      "labels.severity": {
+        "col_n": "severity",
+        "nullable": false
+      },
+      "status": {
+        "col_n": "status",
+        "nullable": false
+      },
+      "annotations.description": {
+        "col_n": "description",
+        "nullable": true
+      },
+      "annotations.summary": {
+        "col_n": "summary_annotation",
+        "nullable": true
+      },
+      "annotations.message": {
+        "col_n": "message",
+        "nullable": true
+      },
+      "startsAt": {
+        "col_n": "starts_at",
+        "nullable": false
+      },
+      "endsAt": {
+        "col_n": "ends_at",
+        "nullable": false
+      },
+      "generatorURL": {
+        "col_n": "generator_url",
+        "nullable": true
+      },
+      "kafka.topic_name": {
+        "col_n": "kafka_topic",
+        "nullable": false
+      }
+    },
+    "rules_enrichment": {
+      "Node": {
+        "processing_order": 1,
+        "sql": "SELECT COALESCE(spec.node_name, CASE WHEN COALESCE(n.instance, '') = '' THEN 'Prometheus Source' ELSE n.instance END) AS node FROM normalized_df n LEFT JOIN spectrum_df spec ON spec.ip_address = regexp_replace(n.instance, ':[0-9]+$', '')"
+      },
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": null
+      },
+      "AlertKey": {
+        "processing_order": 3,
+        "sql": "SELECT COALESCE(NULLIF(job, ''), 'Container') AS alert_key FROM normalized_df"
+      },
+      "Severity": {
+        "processing_order": 4,
+        "sql": "SELECT CASE WHEN status = 'resolved' THEN 1 WHEN severity = 'critical' THEN 5 WHEN severity = 'major' THEN 4 WHEN severity = 'minor' THEN 3 WHEN severity = 'warning' THEN 2 ELSE 1 END AS severity FROM normalized_df"
+      },
+      "Summary": {
+        "processing_order": 5,
+        "sql": "SELECT COALESCE(NULLIF(description, ''), NULLIF(summary_annotation, ''), NULLIF(message, ''), '') AS summary FROM normalized_df"
+      },
+      "Class": {
+        "processing_order": 6,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CAST(regexp_match(kafka_topic, '(\\d{3,5})')[1] AS INT) AS class FROM normalized_df"
+      },
+      "SubClass": {
+        "processing_order": 7,
+        "sql": null
+      },
+      "EndClass": {
+        "processing_order": 8,
+        "sql": null
+      },
+      "ExtendedAttr": {
+        "processing_order": 9,
+        "sql": "SELECT CONCAT_WS(';', CONCAT('alertname=', alertname), CONCAT('instance=', instance), CONCAT('job=', job), CONCAT('name=', name), CONCAT('statefulset=', statefulset), CONCAT('deployment=', deployment), CONCAT('namespace=', namespace), CONCAT('daemonset=', daemonset), CONCAT('container=', container), CONCAT('job_name=', job_name), CONCAT('severity=', severity), CONCAT('status=', status), CONCAT('description=', description), CONCAT('summary=', summary_annotation), CONCAT('message=', message), CONCAT('starts_at=', starts_at), CONCAT('ends_at=', ends_at)) AS extended_attr FROM normalized_df"
+      },
+      "NodeSubSystem": {
+        "processing_order": 10,
+        "sql": null
+      },
+      "FirstOccurrence": {
+        "processing_order": 11,
+        "sql": "SELECT starts_at AS first_occurrence FROM normalized_df"
+      },
+      "LastOccurrence": {
+        "processing_order": 12,
+        "sql": "SELECT ends_at AS last_occurrence FROM normalized_df"
+      },
+      "ExpireTime": {
+        "processing_order": 13,
+        "sql": null
+      },
+      "SuppressEscl": {
+        "processing_order": 14,
+        "sql": null
+      },
+      "EventSource": {
+        "processing_order": 15,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CASE WHEN kafka_topic LIKE '%PCF-APP20894%' THEN 'EE Infra Prometheus' ELSE kafka_topic END AS event_source FROM normalized_df"
+      },
+      "NodeType": {
+        "processing_order": 16,
+        "sql": null
+      },
+      "Vendor": {
+        "processing_order": 17,
+        "sql": null
+      },
+      "OriginalSeverity": {
+        "processing_order": 18,
+        "sql": null
+      },
+      "SevIncreaseTime": {
+        "processing_order": 19,
+        "sql": null
+      },
+      "Tally": {
+        "processing_order": 20,
+        "sql": null
+      },
+      "ServerSerial": {
+        "processing_order": 21,
+        "sql": null
+      },
+      "ChangeRefMWM": {
+        "processing_order": 22,
+        "sql": null
+      },
+      "SubClass_Name": {
+        "processing_order": 23,
+        "sql": null
+      },
+      "EndClass_Name": {
+        "processing_order": 24,
+        "sql": null
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 25,
+        "sql": null
+      },
+      "NodeBiSStatus": {
+        "processing_order": 26,
+        "sql": null
+      },
+      "EndClassStatus": {
+        "processing_order": 27,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 28,
+        "sql": null
+      },
+      "NetcoolEventAction": {
+        "processing_order": 29,
+        "sql": null
+      },
+      "StateChange": {
+        "processing_order": 30,
+        "sql": null
+      },
+      "Identifier": {
+        "processing_order": 31,
+        "sql": "SELECT CONCAT(node, ' ', alert_key, ' ', alertname, ' ', CAST(CASE WHEN status = 'resolved' THEN 2 WHEN severity IN ('critical', 'major', 'minor', 'warning') THEN 1 ELSE 0 END AS VARCHAR), ' Prometheus Alert Manager') AS identifier FROM rules_output JOIN normalized_df ON 1=1"
+      },
+      "FlagGroup": {
+        "processing_order": 32,
+        "sql": null
+      },
+      "AlertGroup": {
+        "processing_order": 33,
+        "sql": "SELECT alertname AS alert_group FROM normalized_df"
+      },
+      "ServerName": {
+        "processing_order": 34,
+        "sql": null
+      }
+    },
+    "act_lookup": {
+      "act_lookup": "SELECT class, subclass, subclass_name, endclass, endclass_name, flag_alarm_bis, flag_group FROM act_table WHERE class = {Class} AND endclass_name = {alertname}"
+    },
+    "act_enrichment": {
+      "SubClass": {
+        "processing_order": 1,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0')) AS sub_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass": {
+        "processing_order": 2,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0')) AS end_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "SubClass_Name": {
+        "processing_order": 3,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), ' ', REPLACE(REPLACE(act.subclass_name, '(', ''), ')', '')) AS sub_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass_Name": {
+        "processing_order": 4,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0'), ' ', act.endclass_name) AS end_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 5,
+        "sql": "SELECT CAST(act.flag_alarm_bis AS INT) AS flag_alarm_bis FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagGroup": {
+        "processing_order": 6,
+        "sql": "SELECT act.flag_group AS flag_group FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      }
+    },
+    "spectrum_lookup": {
+      "spectrum_query": "SELECT node_name, ip_address, node_type, manufacturer, build_stage, node_id, location_desc, network_type FROM spectrum_table WHERE node_name = {Node}"
+    },
+    "spectrum_enrichment": {
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": "SELECT spec.ip_address AS ip_address FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeType": {
+        "processing_order": 3,
+        "sql": "SELECT spec.node_type AS node_type FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Vendor": {
+        "processing_order": 4,
+        "sql": "SELECT spec.manufacturer AS vendor FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeBiSStatus": {
+        "processing_order": 5,
+        "sql": "SELECT spec.build_stage AS node_bis_status FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "EndClassStatus": {
+        "processing_order": 6,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 7,
+        "sql": "SELECT spec.node_id AS spectrum_node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeAlias": {
+        "processing_order": 8,
+        "sql": "SELECT spec.node_name AS node_alias FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeID": {
+        "processing_order": 9,
+        "sql": "SELECT spec.node_id AS node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Location": {
+        "processing_order": 10,
+        "sql": "SELECT spec.location_desc AS location FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeSubSystem": {
+        "processing_order": 11,
+        "sql": "SELECT spec.network_type AS node_sub_system FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      }
+    }
+  },
+  "prometheus_7956": {
+    "normalized_schema": {
+      "labels.alertname": {
+        "col_n": "alertname",
+        "nullable": false
+      },
+      "labels.instance": {
+        "col_n": "instance",
+        "nullable": true
+      },
+      "labels.job": {
+        "col_n": "job",
+        "nullable": true
+      },
+      "labels.name": {
+        "col_n": "name",
+        "nullable": true
+      },
+      "labels.statefulset": {
+        "col_n": "statefulset",
+        "nullable": true
+      },
+      "labels.deployment": {
+        "col_n": "deployment",
+        "nullable": true
+      },
+      "labels.namespace": {
+        "col_n": "namespace",
+        "nullable": true
+      },
+      "labels.daemonset": {
+        "col_n": "daemonset",
+        "nullable": true
+      },
+      "labels.container": {
+        "col_n": "container",
+        "nullable": true
+      },
+      "labels.job_name": {
+        "col_n": "job_name",
+        "nullable": true
+      },
+      "labels.severity": {
+        "col_n": "severity",
+        "nullable": false
+      },
+      "status": {
+        "col_n": "status",
+        "nullable": false
+      },
+      "annotations.description": {
+        "col_n": "description",
+        "nullable": true
+      },
+      "annotations.summary": {
+        "col_n": "summary_annotation",
+        "nullable": true
+      },
+      "annotations.message": {
+        "col_n": "message",
+        "nullable": true
+      },
+      "startsAt": {
+        "col_n": "starts_at",
+        "nullable": false
+      },
+      "endsAt": {
+        "col_n": "ends_at",
+        "nullable": false
+      },
+      "generatorURL": {
+        "col_n": "generator_url",
+        "nullable": true
+      },
+      "kafka.topic_name": {
+        "col_n": "kafka_topic",
+        "nullable": false
+      }
+    },
+    "rules_enrichment": {
+      "Node": {
+        "processing_order": 1,
+        "sql": "SELECT COALESCE(spec.node_name, CASE WHEN COALESCE(n.instance, '') = '' THEN 'Prometheus Source' ELSE n.instance END) AS node FROM normalized_df n LEFT JOIN spectrum_df spec ON spec.ip_address = regexp_replace(n.instance, ':[0-9]+$', '')"
+      },
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": null
+      },
+      "AlertKey": {
+        "processing_order": 3,
+        "sql": "SELECT COALESCE(NULLIF(job, ''), 'Container') AS alert_key FROM normalized_df"
+      },
+      "Severity": {
+        "processing_order": 4,
+        "sql": "SELECT CASE WHEN status = 'resolved' THEN 1 WHEN severity = 'critical' THEN 5 WHEN severity = 'major' THEN 4 WHEN severity = 'minor' THEN 3 WHEN severity = 'warning' THEN 2 ELSE 1 END AS severity FROM normalized_df"
+      },
+      "Summary": {
+        "processing_order": 5,
+        "sql": "SELECT COALESCE(NULLIF(description, ''), NULLIF(summary_annotation, ''), NULLIF(message, ''), '') AS summary FROM normalized_df"
+      },
+      "Class": {
+        "processing_order": 6,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CAST(regexp_match(kafka_topic, '(\\d{3,5})')[1] AS INT) AS class FROM normalized_df"
+      },
+      "SubClass": {
+        "processing_order": 7,
+        "sql": null
+      },
+      "EndClass": {
+        "processing_order": 8,
+        "sql": null
+      },
+      "ExtendedAttr": {
+        "processing_order": 9,
+        "sql": "SELECT CONCAT_WS(';', CONCAT('alertname=', alertname), CONCAT('instance=', instance), CONCAT('job=', job), CONCAT('name=', name), CONCAT('statefulset=', statefulset), CONCAT('deployment=', deployment), CONCAT('namespace=', namespace), CONCAT('daemonset=', daemonset), CONCAT('container=', container), CONCAT('job_name=', job_name), CONCAT('severity=', severity), CONCAT('status=', status), CONCAT('description=', description), CONCAT('summary=', summary_annotation), CONCAT('message=', message), CONCAT('starts_at=', starts_at), CONCAT('ends_at=', ends_at)) AS extended_attr FROM normalized_df"
+      },
+      "NodeSubSystem": {
+        "processing_order": 10,
+        "sql": null
+      },
+      "FirstOccurrence": {
+        "processing_order": 11,
+        "sql": "SELECT starts_at AS first_occurrence FROM normalized_df"
+      },
+      "LastOccurrence": {
+        "processing_order": 12,
+        "sql": "SELECT ends_at AS last_occurrence FROM normalized_df"
+      },
+      "ExpireTime": {
+        "processing_order": 13,
+        "sql": null
+      },
+      "SuppressEscl": {
+        "processing_order": 14,
+        "sql": null
+      },
+      "EventSource": {
+        "processing_order": 15,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CASE WHEN kafka_topic LIKE '%PCF-APP20894%' THEN 'EE Infra Prometheus' ELSE kafka_topic END AS event_source FROM normalized_df"
+      },
+      "NodeType": {
+        "processing_order": 16,
+        "sql": null
+      },
+      "Vendor": {
+        "processing_order": 17,
+        "sql": null
+      },
+      "OriginalSeverity": {
+        "processing_order": 18,
+        "sql": null
+      },
+      "SevIncreaseTime": {
+        "processing_order": 19,
+        "sql": null
+      },
+      "Tally": {
+        "processing_order": 20,
+        "sql": null
+      },
+      "ServerSerial": {
+        "processing_order": 21,
+        "sql": null
+      },
+      "ChangeRefMWM": {
+        "processing_order": 22,
+        "sql": null
+      },
+      "SubClass_Name": {
+        "processing_order": 23,
+        "sql": null
+      },
+      "EndClass_Name": {
+        "processing_order": 24,
+        "sql": null
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 25,
+        "sql": null
+      },
+      "NodeBiSStatus": {
+        "processing_order": 26,
+        "sql": null
+      },
+      "EndClassStatus": {
+        "processing_order": 27,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 28,
+        "sql": null
+      },
+      "NetcoolEventAction": {
+        "processing_order": 29,
+        "sql": null
+      },
+      "StateChange": {
+        "processing_order": 30,
+        "sql": null
+      },
+      "Identifier": {
+        "processing_order": 31,
+        "sql": "SELECT CONCAT(node, ' ', alert_key, ' ', alertname, ' ', CAST(CASE WHEN status = 'resolved' THEN 2 WHEN severity IN ('critical', 'major', 'minor', 'warning') THEN 1 ELSE 0 END AS VARCHAR), ' Prometheus Alert Manager') AS identifier FROM rules_output JOIN normalized_df ON 1=1"
+      },
+      "FlagGroup": {
+        "processing_order": 32,
+        "sql": null
+      },
+      "AlertGroup": {
+        "processing_order": 33,
+        "sql": "SELECT alertname AS alert_group FROM normalized_df"
+      },
+      "ServerName": {
+        "processing_order": 34,
+        "sql": null
+      }
+    },
+    "act_lookup": {
+      "act_lookup": "SELECT class, subclass, subclass_name, endclass, endclass_name, flag_alarm_bis, flag_group FROM act_table WHERE class = {Class} AND endclass_name = {alertname}"
+    },
+    "act_enrichment": {
+      "SubClass": {
+        "processing_order": 1,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0')) AS sub_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass": {
+        "processing_order": 2,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0')) AS end_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "SubClass_Name": {
+        "processing_order": 3,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), ' ', REPLACE(REPLACE(act.subclass_name, '(', ''), ')', '')) AS sub_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass_Name": {
+        "processing_order": 4,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0'), ' ', act.endclass_name) AS end_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 5,
+        "sql": "SELECT CAST(act.flag_alarm_bis AS INT) AS flag_alarm_bis FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagGroup": {
+        "processing_order": 6,
+        "sql": "SELECT act.flag_group AS flag_group FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      }
+    },
+    "spectrum_lookup": {
+      "spectrum_query": "SELECT node_name, ip_address, node_type, manufacturer, build_stage, node_id, location_desc, network_type FROM spectrum_table WHERE node_name = {Node}"
+    },
+    "spectrum_enrichment": {
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": "SELECT spec.ip_address AS ip_address FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeType": {
+        "processing_order": 3,
+        "sql": "SELECT spec.node_type AS node_type FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Vendor": {
+        "processing_order": 4,
+        "sql": "SELECT spec.manufacturer AS vendor FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeBiSStatus": {
+        "processing_order": 5,
+        "sql": "SELECT spec.build_stage AS node_bis_status FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "EndClassStatus": {
+        "processing_order": 6,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 7,
+        "sql": "SELECT spec.node_id AS spectrum_node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeAlias": {
+        "processing_order": 8,
+        "sql": "SELECT spec.node_name AS node_alias FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeID": {
+        "processing_order": 9,
+        "sql": "SELECT spec.node_id AS node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Location": {
+        "processing_order": 10,
+        "sql": "SELECT spec.location_desc AS location FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeSubSystem": {
+        "processing_order": 11,
+        "sql": "SELECT spec.network_type AS node_sub_system FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      }
+    }
+  },
+  "prometheus_7957": {
+    "normalized_schema": {
+      "labels.alertname": {
+        "col_n": "alertname",
+        "nullable": false
+      },
+      "labels.instance": {
+        "col_n": "instance",
+        "nullable": true
+      },
+      "labels.job": {
+        "col_n": "job",
+        "nullable": true
+      },
+      "labels.name": {
+        "col_n": "name",
+        "nullable": true
+      },
+      "labels.statefulset": {
+        "col_n": "statefulset",
+        "nullable": true
+      },
+      "labels.deployment": {
+        "col_n": "deployment",
+        "nullable": true
+      },
+      "labels.namespace": {
+        "col_n": "namespace",
+        "nullable": true
+      },
+      "labels.daemonset": {
+        "col_n": "daemonset",
+        "nullable": true
+      },
+      "labels.container": {
+        "col_n": "container",
+        "nullable": true
+      },
+      "labels.job_name": {
+        "col_n": "job_name",
+        "nullable": true
+      },
+      "labels.severity": {
+        "col_n": "severity",
+        "nullable": false
+      },
+      "status": {
+        "col_n": "status",
+        "nullable": false
+      },
+      "annotations.description": {
+        "col_n": "description",
+        "nullable": true
+      },
+      "annotations.summary": {
+        "col_n": "summary_annotation",
+        "nullable": true
+      },
+      "annotations.message": {
+        "col_n": "message",
+        "nullable": true
+      },
+      "startsAt": {
+        "col_n": "starts_at",
+        "nullable": false
+      },
+      "endsAt": {
+        "col_n": "ends_at",
+        "nullable": false
+      },
+      "generatorURL": {
+        "col_n": "generator_url",
+        "nullable": true
+      },
+      "kafka.topic_name": {
+        "col_n": "kafka_topic",
+        "nullable": false
+      }
+    },
+    "rules_enrichment": {
+      "Node": {
+        "processing_order": 1,
+        "sql": "SELECT COALESCE(spec.node_name, CASE WHEN COALESCE(n.instance, '') = '' THEN 'Prometheus Source' ELSE n.instance END) AS node FROM normalized_df n LEFT JOIN spectrum_df spec ON spec.ip_address = regexp_replace(n.instance, ':[0-9]+$', '')"
+      },
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": null
+      },
+      "AlertKey": {
+        "processing_order": 3,
+        "sql": "SELECT COALESCE(NULLIF(job, ''), 'Container') AS alert_key FROM normalized_df"
+      },
+      "Severity": {
+        "processing_order": 4,
+        "sql": "SELECT CASE WHEN status = 'resolved' THEN 1 WHEN severity = 'critical' THEN 5 WHEN severity = 'major' THEN 4 WHEN severity = 'minor' THEN 3 WHEN severity = 'warning' THEN 2 ELSE 1 END AS severity FROM normalized_df"
+      },
+      "Summary": {
+        "processing_order": 5,
+        "sql": "SELECT COALESCE(NULLIF(description, ''), NULLIF(summary_annotation, ''), NULLIF(message, ''), '') AS summary FROM normalized_df"
+      },
+      "Class": {
+        "processing_order": 6,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CAST(regexp_match(kafka_topic, '(\\d{3,5})')[1] AS INT) AS class FROM normalized_df"
+      },
+      "SubClass": {
+        "processing_order": 7,
+        "sql": null
+      },
+      "EndClass": {
+        "processing_order": 8,
+        "sql": null
+      },
+      "ExtendedAttr": {
+        "processing_order": 9,
+        "sql": "SELECT CONCAT_WS(';', CONCAT('alertname=', alertname), CONCAT('instance=', instance), CONCAT('job=', job), CONCAT('name=', name), CONCAT('statefulset=', statefulset), CONCAT('deployment=', deployment), CONCAT('namespace=', namespace), CONCAT('daemonset=', daemonset), CONCAT('container=', container), CONCAT('job_name=', job_name), CONCAT('severity=', severity), CONCAT('status=', status), CONCAT('description=', description), CONCAT('summary=', summary_annotation), CONCAT('message=', message), CONCAT('starts_at=', starts_at), CONCAT('ends_at=', ends_at)) AS extended_attr FROM normalized_df"
+      },
+      "NodeSubSystem": {
+        "processing_order": 10,
+        "sql": null
+      },
+      "FirstOccurrence": {
+        "processing_order": 11,
+        "sql": "SELECT starts_at AS first_occurrence FROM normalized_df"
+      },
+      "LastOccurrence": {
+        "processing_order": 12,
+        "sql": "SELECT ends_at AS last_occurrence FROM normalized_df"
+      },
+      "ExpireTime": {
+        "processing_order": 13,
+        "sql": null
+      },
+      "SuppressEscl": {
+        "processing_order": 14,
+        "sql": null
+      },
+      "EventSource": {
+        "processing_order": 15,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CASE WHEN kafka_topic LIKE '%PCF-APP20894%' THEN 'EE Infra Prometheus' ELSE kafka_topic END AS event_source FROM normalized_df"
+      },
+      "NodeType": {
+        "processing_order": 16,
+        "sql": null
+      },
+      "Vendor": {
+        "processing_order": 17,
+        "sql": null
+      },
+      "OriginalSeverity": {
+        "processing_order": 18,
+        "sql": null
+      },
+      "SevIncreaseTime": {
+        "processing_order": 19,
+        "sql": null
+      },
+      "Tally": {
+        "processing_order": 20,
+        "sql": null
+      },
+      "ServerSerial": {
+        "processing_order": 21,
+        "sql": null
+      },
+      "ChangeRefMWM": {
+        "processing_order": 22,
+        "sql": null
+      },
+      "SubClass_Name": {
+        "processing_order": 23,
+        "sql": null
+      },
+      "EndClass_Name": {
+        "processing_order": 24,
+        "sql": null
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 25,
+        "sql": null
+      },
+      "NodeBiSStatus": {
+        "processing_order": 26,
+        "sql": null
+      },
+      "EndClassStatus": {
+        "processing_order": 27,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 28,
+        "sql": null
+      },
+      "NetcoolEventAction": {
+        "processing_order": 29,
+        "sql": null
+      },
+      "StateChange": {
+        "processing_order": 30,
+        "sql": null
+      },
+      "Identifier": {
+        "processing_order": 31,
+        "sql": "SELECT CONCAT(node, ' ', alert_key, ' ', alertname, ' ', CAST(CASE WHEN status = 'resolved' THEN 2 WHEN severity IN ('critical', 'major', 'minor', 'warning') THEN 1 ELSE 0 END AS VARCHAR), ' Prometheus Alert Manager') AS identifier FROM rules_output JOIN normalized_df ON 1=1"
+      },
+      "FlagGroup": {
+        "processing_order": 32,
+        "sql": null
+      },
+      "AlertGroup": {
+        "processing_order": 33,
+        "sql": "SELECT alertname AS alert_group FROM normalized_df"
+      },
+      "ServerName": {
+        "processing_order": 34,
+        "sql": null
+      }
+    },
+    "act_lookup": {
+      "act_lookup": "SELECT class, subclass, subclass_name, endclass, endclass_name, flag_alarm_bis, flag_group FROM act_table WHERE class = {Class} AND endclass_name = {alertname}"
+    },
+    "act_enrichment": {
+      "SubClass": {
+        "processing_order": 1,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0')) AS sub_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass": {
+        "processing_order": 2,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0')) AS end_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "SubClass_Name": {
+        "processing_order": 3,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), ' ', REPLACE(REPLACE(act.subclass_name, '(', ''), ')', '')) AS sub_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass_Name": {
+        "processing_order": 4,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0'), ' ', act.endclass_name) AS end_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 5,
+        "sql": "SELECT CAST(act.flag_alarm_bis AS INT) AS flag_alarm_bis FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagGroup": {
+        "processing_order": 6,
+        "sql": "SELECT act.flag_group AS flag_group FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      }
+    },
+    "spectrum_lookup": {
+      "spectrum_query": "SELECT node_name, ip_address, node_type, manufacturer, build_stage, node_id, location_desc, network_type FROM spectrum_table WHERE node_name = {Node}"
+    },
+    "spectrum_enrichment": {
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": "SELECT spec.ip_address AS ip_address FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeType": {
+        "processing_order": 3,
+        "sql": "SELECT spec.node_type AS node_type FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Vendor": {
+        "processing_order": 4,
+        "sql": "SELECT spec.manufacturer AS vendor FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeBiSStatus": {
+        "processing_order": 5,
+        "sql": "SELECT spec.build_stage AS node_bis_status FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "EndClassStatus": {
+        "processing_order": 6,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 7,
+        "sql": "SELECT spec.node_id AS spectrum_node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeAlias": {
+        "processing_order": 8,
+        "sql": "SELECT spec.node_name AS node_alias FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeID": {
+        "processing_order": 9,
+        "sql": "SELECT spec.node_id AS node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Location": {
+        "processing_order": 10,
+        "sql": "SELECT spec.location_desc AS location FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeSubSystem": {
+        "processing_order": 11,
+        "sql": "SELECT spec.network_type AS node_sub_system FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      }
+    }
+  },
+  "prometheus_7983": {
+    "normalized_schema": {
+      "labels.alertname": {
+        "col_n": "alertname",
+        "nullable": false
+      },
+      "labels.instance": {
+        "col_n": "instance",
+        "nullable": true
+      },
+      "labels.job": {
+        "col_n": "job",
+        "nullable": true
+      },
+      "labels.name": {
+        "col_n": "name",
+        "nullable": true
+      },
+      "labels.statefulset": {
+        "col_n": "statefulset",
+        "nullable": true
+      },
+      "labels.deployment": {
+        "col_n": "deployment",
+        "nullable": true
+      },
+      "labels.namespace": {
+        "col_n": "namespace",
+        "nullable": true
+      },
+      "labels.daemonset": {
+        "col_n": "daemonset",
+        "nullable": true
+      },
+      "labels.container": {
+        "col_n": "container",
+        "nullable": true
+      },
+      "labels.job_name": {
+        "col_n": "job_name",
+        "nullable": true
+      },
+      "labels.severity": {
+        "col_n": "severity",
+        "nullable": false
+      },
+      "status": {
+        "col_n": "status",
+        "nullable": false
+      },
+      "annotations.description": {
+        "col_n": "description",
+        "nullable": true
+      },
+      "annotations.summary": {
+        "col_n": "summary_annotation",
+        "nullable": true
+      },
+      "annotations.message": {
+        "col_n": "message",
+        "nullable": true
+      },
+      "startsAt": {
+        "col_n": "starts_at",
+        "nullable": false
+      },
+      "endsAt": {
+        "col_n": "ends_at",
+        "nullable": false
+      },
+      "generatorURL": {
+        "col_n": "generator_url",
+        "nullable": true
+      },
+      "kafka.topic_name": {
+        "col_n": "kafka_topic",
+        "nullable": false
+      }
+    },
+    "rules_enrichment": {
+      "Node": {
+        "processing_order": 1,
+        "sql": "SELECT COALESCE(spec.node_name, CASE WHEN COALESCE(n.instance, '') = '' THEN 'Prometheus Source' ELSE n.instance END) AS node FROM normalized_df n LEFT JOIN spectrum_df spec ON spec.ip_address = regexp_replace(n.instance, ':[0-9]+$', '')"
+      },
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": null
+      },
+      "AlertKey": {
+        "processing_order": 3,
+        "sql": "SELECT COALESCE(NULLIF(job, ''), 'Container') AS alert_key FROM normalized_df"
+      },
+      "Severity": {
+        "processing_order": 4,
+        "sql": "SELECT CASE WHEN status = 'resolved' THEN 1 WHEN severity = 'critical' THEN 5 WHEN severity = 'major' THEN 4 WHEN severity = 'minor' THEN 3 WHEN severity = 'warning' THEN 2 ELSE 1 END AS severity FROM normalized_df"
+      },
+      "Summary": {
+        "processing_order": 5,
+        "sql": "SELECT COALESCE(NULLIF(description, ''), NULLIF(summary_annotation, ''), NULLIF(message, ''), '') AS summary FROM normalized_df"
+      },
+      "Class": {
+        "processing_order": 6,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CAST(regexp_match(kafka_topic, '(\\d{3,5})')[1] AS INT) AS class FROM normalized_df"
+      },
+      "SubClass": {
+        "processing_order": 7,
+        "sql": null
+      },
+      "EndClass": {
+        "processing_order": 8,
+        "sql": null
+      },
+      "ExtendedAttr": {
+        "processing_order": 9,
+        "sql": "SELECT CONCAT_WS(';', CONCAT('alertname=', alertname), CONCAT('instance=', instance), CONCAT('job=', job), CONCAT('name=', name), CONCAT('statefulset=', statefulset), CONCAT('deployment=', deployment), CONCAT('namespace=', namespace), CONCAT('daemonset=', daemonset), CONCAT('container=', container), CONCAT('job_name=', job_name), CONCAT('severity=', severity), CONCAT('status=', status), CONCAT('description=', description), CONCAT('summary=', summary_annotation), CONCAT('message=', message), CONCAT('starts_at=', starts_at), CONCAT('ends_at=', ends_at)) AS extended_attr FROM normalized_df"
+      },
+      "NodeSubSystem": {
+        "processing_order": 10,
+        "sql": null
+      },
+      "FirstOccurrence": {
+        "processing_order": 11,
+        "sql": "SELECT starts_at AS first_occurrence FROM normalized_df"
+      },
+      "LastOccurrence": {
+        "processing_order": 12,
+        "sql": "SELECT ends_at AS last_occurrence FROM normalized_df"
+      },
+      "ExpireTime": {
+        "processing_order": 13,
+        "sql": null
+      },
+      "SuppressEscl": {
+        "processing_order": 14,
+        "sql": null
+      },
+      "EventSource": {
+        "processing_order": 15,
+        "source_type": "kafka_topic",
+        "sql": "SELECT CASE WHEN kafka_topic LIKE '%PCF-APP20894%' THEN 'EE Infra Prometheus' ELSE kafka_topic END AS event_source FROM normalized_df"
+      },
+      "NodeType": {
+        "processing_order": 16,
+        "sql": null
+      },
+      "Vendor": {
+        "processing_order": 17,
+        "sql": null
+      },
+      "OriginalSeverity": {
+        "processing_order": 18,
+        "sql": null
+      },
+      "SevIncreaseTime": {
+        "processing_order": 19,
+        "sql": null
+      },
+      "Tally": {
+        "processing_order": 20,
+        "sql": null
+      },
+      "ServerSerial": {
+        "processing_order": 21,
+        "sql": null
+      },
+      "ChangeRefMWM": {
+        "processing_order": 22,
+        "sql": null
+      },
+      "SubClass_Name": {
+        "processing_order": 23,
+        "sql": null
+      },
+      "EndClass_Name": {
+        "processing_order": 24,
+        "sql": null
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 25,
+        "sql": null
+      },
+      "NodeBiSStatus": {
+        "processing_order": 26,
+        "sql": null
+      },
+      "EndClassStatus": {
+        "processing_order": 27,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 28,
+        "sql": null
+      },
+      "NetcoolEventAction": {
+        "processing_order": 29,
+        "sql": null
+      },
+      "StateChange": {
+        "processing_order": 30,
+        "sql": null
+      },
+      "Identifier": {
+        "processing_order": 31,
+        "sql": "SELECT CONCAT(node, ' ', alert_key, ' ', alertname, ' ', CAST(CASE WHEN status = 'resolved' THEN 2 WHEN severity IN ('critical', 'major', 'minor', 'warning') THEN 1 ELSE 0 END AS VARCHAR), ' Prometheus Alert Manager') AS identifier FROM rules_output JOIN normalized_df ON 1=1"
+      },
+      "FlagGroup": {
+        "processing_order": 32,
+        "sql": null
+      },
+      "AlertGroup": {
+        "processing_order": 33,
+        "sql": "SELECT alertname AS alert_group FROM normalized_df"
+      },
+      "ServerName": {
+        "processing_order": 34,
+        "sql": null
+      }
+    },
+    "act_lookup": {
+      "act_lookup": "SELECT class, subclass, subclass_name, endclass, endclass_name, flag_alarm_bis, flag_group FROM act_table WHERE class = {Class} AND endclass_name = {alertname}"
+    },
+    "act_enrichment": {
+      "SubClass": {
+        "processing_order": 1,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0')) AS sub_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass": {
+        "processing_order": 2,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0')) AS end_class FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "SubClass_Name": {
+        "processing_order": 3,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), ' ', REPLACE(REPLACE(act.subclass_name, '(', ''), ')', '')) AS sub_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "EndClass_Name": {
+        "processing_order": 4,
+        "sql": "SELECT CONCAT(CAST(act.class AS VARCHAR), LPAD(CAST(act.subclass AS VARCHAR), 3, '0'), LPAD(CAST(act.endclass AS VARCHAR), GREATEST(2, LENGTH(CAST(act.endclass AS VARCHAR))), '0'), ' ', act.endclass_name) AS end_class_name FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagAlarmBIS": {
+        "processing_order": 5,
+        "sql": "SELECT CAST(act.flag_alarm_bis AS INT) AS flag_alarm_bis FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      },
+      "FlagGroup": {
+        "processing_order": 6,
+        "sql": "SELECT act.flag_group AS flag_group FROM act_df act WHERE act.endclass_name = (SELECT alertname FROM normalized_df) AND CAST(act.class AS INT) = (SELECT class FROM rules_output)"
+      }
+    },
+    "spectrum_lookup": {
+      "spectrum_query": "SELECT node_name, ip_address, node_type, manufacturer, build_stage, node_id, location_desc, network_type FROM spectrum_table WHERE node_name = {Node}"
+    },
+    "spectrum_enrichment": {
+      "IP_Address": {
+        "processing_order": 2,
+        "sql": "SELECT spec.ip_address AS ip_address FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeType": {
+        "processing_order": 3,
+        "sql": "SELECT spec.node_type AS node_type FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Vendor": {
+        "processing_order": 4,
+        "sql": "SELECT spec.manufacturer AS vendor FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeBiSStatus": {
+        "processing_order": 5,
+        "sql": "SELECT spec.build_stage AS node_bis_status FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "EndClassStatus": {
+        "processing_order": 6,
+        "sql": null
+      },
+      "SpectrumNodeID": {
+        "processing_order": 7,
+        "sql": "SELECT spec.node_id AS spectrum_node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeAlias": {
+        "processing_order": 8,
+        "sql": "SELECT spec.node_name AS node_alias FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeID": {
+        "processing_order": 9,
+        "sql": "SELECT spec.node_id AS node_id FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "Location": {
+        "processing_order": 10,
+        "sql": "SELECT spec.location_desc AS location FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      },
+      "NodeSubSystem": {
+        "processing_order": 11,
+        "sql": "SELECT spec.network_type AS node_sub_system FROM spectrum_df spec WHERE spec.node_name = (SELECT node FROM rules_output)"
+      }
+    }
+  }
+}

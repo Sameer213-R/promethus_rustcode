@@ -1,0 +1,40 @@
+{
+  "alerts": [
+    {
+      "annotations": {
+        "description": "Generated sample using ACT class 1004 and a Spectrum node",
+        "summary": "Generated enrichment test for Authentication Failure"
+      },
+      "endsAt": "0001-01-01T00:00:00Z",
+      "fingerprint": "eeb4bffad7faaec5",
+      "generatorURL": "http://localhost/pcf01cro/prometheus/graph?g0.expr=round%28%281+-+%28sum+by%28kubernetes_node%2C+instance%29+%28node_cpu_seconds_total%7Bmode%3D%22idle%22%7D%29+%2F+sum+by%28kubernetes_node%2C+instance%29+%28node_cpu_seconds_total%29%29%29+%2A+100%2C+0.01%29+%3E+80&g0.tab=1",
+      "kafka": {
+        "topic_name": "prometheus_1004"
+      },
+      "labels": {
+        "alertname": "Authentication Failure",
+        "cluster": "pcf01cro",
+        "instance": "DEL-CIS-051",
+        "prometheus": "occne-infra/occne-kube-prom-stack-kube-prometheus",
+        "severity": "major"
+      },
+      "startsAt": "2023-04-03T08:18:00.575Z",
+      "status": "firing"
+    }
+  ],
+  "commonAnnotations": {},
+  "commonLabels": {
+    "alertname": "Authentication Failure",
+    "cluster": "pcf01cro",
+    "instance": "DEL-CIS-051",
+    "prometheus": "occne-infra/occne-kube-prom-stack-kube-prometheus",
+    "severity": "major"
+  },
+  "externalURL": "http://localhost/pcf01cro/alertmanager",
+  "groupKey": "{}/{}:{}",
+  "groupLabels": {},
+  "receiver": "Netcool-Receiver1",
+  "status": "firing",
+  "truncatedAlerts": 0,
+  "version": "4"
+}
