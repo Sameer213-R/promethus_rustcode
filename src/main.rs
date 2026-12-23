@@ -13,10 +13,10 @@ use datafusion::arrow::json::writer::ArrayWriter;
 use datafusion::prelude::SessionContext;
 use serde_json::{Map, Value, json};
 
-const DEFAULT_INPUT_FILE: &str = "input/Promethus_input.json";
+const DEFAULT_INPUT_PATH: &str = "input";
 const DEFAULT_SCHEMA_FILE: &str = "src/Promethus_schema.json";
 const DEFAULT_OUTPUT_FILE: &str = "output/Promethus_output.json";
-const DEFAULT_MATCHED_INPUT_FILE: &str = "input/promethus_input.son";
+const DEFAULT_MATCHED_INPUT_FILE: &str = "input/promethus_input.json";
 
 fn dynamodb_value(value: &AttributeValue) -> Result<Value> {
     match value {
@@ -187,6 +187,57 @@ fn class_from_oid(alert: &Value) -> Option<i64> {
         })
 }
 
+fn schema_name_for_alert(
+    alert: &Value,
+    schema_root: &Value,
+    preferred_schema_name: &str,
+) -> String {
+    let schemas = schema_root
+        .as_object()
+        .map(|schemas| schemas.keys().cloned().collect::<HashSet<_>>())
+        .unwrap_or_default();
+
+    if let Some(topic_name) = path_value(alert, "kafka.topic_name").and_then(Value::as_str) {
+        if schemas.contains(topic_name) {
+            return topic_name.to_string();
+        }
+    }
+
+    for (label_path, environment_name) in [
+        ("labels.cluster", "PROMETHEUS_SCHEMA_CLUSTER_MAP"),
+        ("labels.instance", "PROMETHEUS_SCHEMA_IP_MAP"),
+    ] {
+        if let (Some(label), Ok(map_json)) = (
+            path_value(alert, label_path).and_then(Value::as_str),
+            env::var(environment_name),
+        ) {
+            if let Ok(map) = serde_json::from_str::<Value>(&map_json) {
+                let key = if label_path == "labels.instance" {
+                    label.split_once(':').map(|(host, _)| host).unwrap_or(label)
+                } else {
+                    label
+                };
+                if let Some(schema_name) = map
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .filter(|name| schemas.contains(*name))
+                {
+                    return schema_name.to_string();
+                }
+            }
+        }
+    }
+
+    if let Some(class) = class_from_oid(alert) {
+        let oid_schema_name = format!("prometheus_{class}");
+        if schemas.contains(&oid_schema_name) {
+            return oid_schema_name;
+        }
+    }
+
+    preferred_schema_name.to_string()
+}
+
 fn normalized_record(alert: &Value, normalized_schema: &Value, schema_name: &str) -> Result<Value> {
     let fields = normalized_schema
         .as_object()
@@ -294,6 +345,68 @@ fn project_path(variable: &str, default: &str, project_root: &Path) -> PathBuf {
     } else {
         project_root.join(path)
     }
+}
+
+fn input_json_files(path: &Path) -> Result<Vec<PathBuf>> {
+    let is_json_file = |path: &Path| {
+        path.extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
+    };
+
+    if path.is_file() {
+        if !is_json_file(path) {
+            bail!("Input file {} is not a JSON file", path.display());
+        }
+        return Ok(vec![path.to_path_buf()]);
+    }
+
+    if !path.is_dir() {
+        bail!("Input path {} is not a file or directory", path.display());
+    }
+
+    let mut files = fs::read_dir(path)
+        .with_context(|| format!("Failed to read input directory {}", path.display()))?
+        .map(|entry| {
+            entry
+                .map(|entry| entry.path())
+                .with_context(|| format!("Failed to read an entry in {}", path.display()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    files.retain(|file| file.is_file() && is_json_file(file));
+    files.sort();
+
+    if files.is_empty() {
+        bail!("No JSON input files found in {}", path.display());
+    }
+
+    Ok(files)
+}
+
+fn alerts_from_inputs<'a>(input_files: &[PathBuf], inputs: &'a [Value]) -> Result<Vec<&'a Value>> {
+    if input_files.len() != inputs.len() {
+        bail!("Input file list does not match loaded input JSON values");
+    }
+
+    let mut alerts = Vec::new();
+    for (input_file, input) in input_files.iter().zip(inputs) {
+        let input_alerts = input
+            .get("alerts")
+            .and_then(Value::as_array)
+            .with_context(|| {
+                format!(
+                    "Input JSON {} must have an alerts array",
+                    input_file.display()
+                )
+            })?;
+        alerts.extend(input_alerts);
+    }
+
+    if alerts.is_empty() {
+        bail!("Input JSON files contain no alerts");
+    }
+
+    Ok(alerts)
 }
 
 fn write_json_file(path: &Path, value: &Value) -> Result<()> {
@@ -602,14 +715,23 @@ fn complete_netcool_event(output: &mut Map<String, Value>) {
         ("TicketPriority", json!(0)),
         ("FlexFlag", json!(0)),
         ("SevIncreaseTimeFlag", json!(0)),
+        ("SevIncreaseTime_Flag", json!(0)),
         ("ParentIdentifier", json!("")),
         ("TicketFlag", json!(0)),
         ("TicketStatus", json!(0)),
         ("TicketDescription", json!("")),
+        ("NTRID", json!("")),
+        ("Own_Time", json!("1970-01-01T01:00:00")),
         ("ScopeID", Value::Null),
         ("QuietPeriod", json!(1200)),
         ("AlertPriority", json!(0)),
         ("Reannounce", json!(0)),
+        ("Fleeting", json!(0)),
+        ("HighPriority", json!(0)),
+        ("ReAnnotated", json!(0)),
+        ("ServerName", Value::Null),
+        ("ServerSerial", Value::Null),
+        ("ChangeRefMWM", Value::Null),
     ];
 
     for (field, value) in defaults {
@@ -626,46 +748,46 @@ async fn run() -> Result<()> {
     let region = env::var("AWS_DEFAULT_REGION").context("AWS_DEFAULT_REGION is not set")?;
     let table_1 = env::var("DYNAMODB_TABLE_NAME_1").context("DYNAMODB_TABLE_NAME_1 is not set")?;
     let table_2 = env::var("DYNAMODB_TABLE_NAME_2").context("DYNAMODB_TABLE_NAME_2 is not set")?;
-    let input_file = project_path("PROMETHEUS_INPUT_FILE", DEFAULT_INPUT_FILE, project_root);
+    let input_path = project_path("PROMETHEUS_INPUT_FILE", DEFAULT_INPUT_PATH, project_root);
+    let input_files = input_json_files(&input_path)?;
     let schema_file = project_path("PROMETHEUS_SCHEMA_FILE", DEFAULT_SCHEMA_FILE, project_root);
     let output_file = project_path("OUTPUT_FILE", DEFAULT_OUTPUT_FILE, project_root);
     let generate_sample = env::args().any(|arg| arg == "--generate-matched-input");
 
-    let input: Value = serde_json::from_slice(
-        &fs::read(&input_file)
-            .with_context(|| format!("Failed to read {}", input_file.display()))?,
-    )
-    .with_context(|| format!("Invalid JSON in {}", input_file.display()))?;
+    let inputs = input_files
+        .iter()
+        .map(|input_file| {
+            let contents = fs::read(input_file)
+                .with_context(|| format!("Failed to read {}", input_file.display()))?;
+            serde_json::from_slice::<Value>(&contents)
+                .with_context(|| format!("Invalid JSON in {}", input_file.display()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let alerts = alerts_from_inputs(&input_files, &inputs)?;
+
     let schema_root: Value = serde_json::from_slice(
         &fs::read(&schema_file)
             .with_context(|| format!("Failed to read {}", schema_file.display()))?,
     )
     .with_context(|| format!("Invalid JSON in {}", schema_file.display()))?;
     let schema_name = env::var("PROMETHEUS_SCHEMA_NAME").ok().or_else(|| {
-        input
-            .get("alerts")
-            .and_then(Value::as_array)
-            .and_then(|alerts| alerts.first())
-            .and_then(|alert| path_value(alert, "kafka.topic_name"))
-            .and_then(Value::as_str)
-            .filter(|name| schema_root.get(*name).is_some())
-            .map(str::to_owned)
+        alerts.iter().find_map(|alert| {
+            path_value(alert, "kafka.topic_name")
+                .and_then(Value::as_str)
+                .filter(|name| schema_root.get(*name).is_some())
+                .map(str::to_owned)
+        })
     });
-    let schema_name = schema_name.unwrap_or_else(|| "prometheus_7957".into());
-    let schema = schema_root.get(&schema_name).with_context(|| {
-        format!(
-            "Schema {schema_name} is not present in {}",
+    let preferred_schema_name = schema_name.unwrap_or_else(|| "prometheus_7957".into());
+    if !schema_root
+        .as_object()
+        .is_some_and(|schemas| schemas.contains_key(&preferred_schema_name))
+    {
+        bail!(
+            "Preferred schema {preferred_schema_name} is not present in {}",
             schema_file.display()
-        )
-    })?;
-    let alerts = input
-        .get("alerts")
-        .and_then(Value::as_array)
-        .context("Input JSON must have an alerts array")?;
-    if alerts.is_empty() {
-        bail!("Input JSON contains no alerts");
+        );
     }
-
     let mut loader = aws_config::defaults(BehaviorVersion::latest()).region(Region::new(region));
     if let Ok(endpoint) = env::var("DYNAMODB_ENDPOINT") {
         if !endpoint.is_empty() {
@@ -683,11 +805,11 @@ async fn run() -> Result<()> {
 
     if generate_sample {
         let (matched_input, matched_schema) = generate_matched_input(
-            &input,
+            &inputs[0],
             &table_1_records,
             &table_2_records,
             &schema_root,
-            &schema_name,
+            &preferred_schema_name,
         )?;
         let matched_input_file = project_path(
             "PROMETHEUS_MATCHED_INPUT_OUTPUT",
@@ -709,8 +831,22 @@ async fn run() -> Result<()> {
 
     let mut generated = Vec::with_capacity(alerts.len());
     for alert in alerts {
+        let alert_schema_name = schema_name_for_alert(alert, &schema_root, &preferred_schema_name);
+        let alert_schema = schema_root.get(&alert_schema_name).with_context(|| {
+            format!(
+                "Schema {alert_schema_name} is not present in {}",
+                schema_file.display()
+            )
+        })?;
         generated.push(
-            process_alert(alert, &schema_name, schema, &table_1_batch, &table_2_batch).await?,
+            process_alert(
+                alert,
+                &alert_schema_name,
+                alert_schema,
+                &table_1_batch,
+                &table_2_batch,
+            )
+            .await?,
         );
     }
 
@@ -737,6 +873,28 @@ async fn main() {
 mod tests {
     use super::*;
 
+    fn sample_input() -> Value {
+        json!({
+            "alerts": [{
+                "status": "firing",
+                "labels": {
+                    "alertname": "Power Supply Failure",
+                    "cluster": "MUM-NET-CL01",
+                    "instance": "10.2.0.1:9100",
+                    "namespace": "occne-infra",
+                    "oid": "1.3.6.1.4.1.323.5.3.891.1.2.102",
+                    "severity": "critical"
+                },
+                "annotations": {
+                    "description": "Power Supply Failure detected on node MUM-NET-001",
+                    "summary": "Power Supply Failure on MUM-NET-001"
+                },
+                "startsAt": "2026-12-20T13:03:13.000Z",
+                "endsAt": "0001-01-01T00:00:00Z"
+            }]
+        })
+    }
+
     #[test]
     fn resolves_default_paths_from_project_root() {
         let project_root = Path::new("/example/project");
@@ -745,12 +903,58 @@ mod tests {
             project_root.join("src/input.json")
         );
         assert_eq!(
-            project_path("MISSING_INPUT_PATH", DEFAULT_INPUT_FILE, project_root),
-            project_root.join("input/Promethus_input.json")
+            project_path("MISSING_INPUT_PATH", DEFAULT_INPUT_PATH, project_root),
+            project_root.join("input")
         );
         assert_eq!(
             project_path("MISSING_OUTPUT_PATH", DEFAULT_OUTPUT_FILE, project_root),
             project_root.join("output/Promethus_output.json")
+        );
+    }
+
+    #[test]
+    fn reads_only_json_files_from_input_directories() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = env::temp_dir().join(format!(
+            "dynamo-to-parquet-inputs-{}-{unique}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("b.json"), "{}").unwrap();
+        fs::write(directory.join("a.JSON"), "{}").unwrap();
+        fs::write(directory.join("ignore.csv"), "not json").unwrap();
+
+        assert_eq!(
+            input_json_files(&directory).unwrap(),
+            vec![directory.join("a.JSON"), directory.join("b.json")]
+        );
+        assert_eq!(
+            input_json_files(&directory.join("b.json")).unwrap(),
+            vec![directory.join("b.json")]
+        );
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn combines_alerts_from_multiple_input_json_files() {
+        let files = vec![PathBuf::from("first.json"), PathBuf::from("second.json")];
+        let inputs = vec![
+            json!({"alerts": [{"id": "first"}]}),
+            json!({"alerts": [{"id": "second"}, {"id": "third"}]}),
+        ];
+
+        let alerts = alerts_from_inputs(&files, &inputs).unwrap();
+
+        assert_eq!(
+            alerts
+                .iter()
+                .map(|alert| alert["id"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["first", "second", "third"]
         );
     }
 
@@ -797,8 +1001,7 @@ mod tests {
 
     #[tokio::test]
     async fn applies_schema_sql_and_dynamodb_enrichment_rows() {
-        let input: Value =
-            serde_json::from_str(include_str!("../input/Promethus_input.json")).unwrap();
+        let input = sample_input();
         let schema_root: Value =
             serde_json::from_str(include_str!("Promethus_schema.json")).unwrap();
         let schema = &schema_root["prometheus_7957"];
@@ -900,13 +1103,26 @@ mod tests {
             "TicketFlag",
             "TicketStatus",
             "TicketDescription",
+            "NTRID",
+            "Own_Time",
             "ScopeID",
             "QuietPeriod",
             "AlertPriority",
             "Reannounce",
+            "SevIncreaseTime_Flag",
+            "Fleeting",
+            "HighPriority",
+            "ReAnnotated",
+            "ServerName",
+            "ServerSerial",
+            "ChangeRefMWM",
         ] {
             assert!(event.get(field).is_some(), "{field} should be present");
         }
+        assert_eq!(event["NTRID"], "");
+        assert_eq!(event["Own_Time"], "1970-01-01T01:00:00");
+        assert_eq!(event["SevIncreaseTime_Flag"], 0);
+        assert_eq!(event["ReAnnotated"], 0);
         for field in [
             "SubClass",
             "EndClass",
@@ -930,9 +1146,52 @@ mod tests {
     }
 
     #[test]
+    fn selects_schema_dynamically_by_kafka_topic_or_oid() {
+        let schema_root: Value =
+            serde_json::from_str(include_str!("Promethus_schema.json")).unwrap();
+        let kafka_alert = json!({
+            "kafka": {"topic_name": "prometheus_7983"},
+            "labels": {"oid": "1.3.6.1.4.1.323.5.3.891.1.2.102"}
+        });
+        assert_eq!(
+            schema_name_for_alert(&kafka_alert, &schema_root, "prometheus_7957"),
+            "prometheus_7983"
+        );
+
+        let oid_schema_alert = json!({
+            "labels": {"oid": "1.3.6.1.4.1.323.5.3.7955.1.2.102"}
+        });
+        assert_eq!(
+            schema_name_for_alert(&oid_schema_alert, &schema_root, "prometheus_7957"),
+            "prometheus_7955"
+        );
+
+        let unknown_class_alert = json!({
+            "labels": {
+                "alertname": "unknown class",
+                "severity": "major",
+                "oid": "1.3.6.1.4.1.323.5.3.1009.1.2.102"
+            },
+            "status": "firing",
+            "startsAt": "2026-12-22T00:00:00Z",
+            "endsAt": "2026-12-23T00:00:00Z"
+        });
+        assert_eq!(
+            schema_name_for_alert(&unknown_class_alert, &schema_root, "prometheus_7957"),
+            "prometheus_7957"
+        );
+        let normalized = normalized_record(
+            &unknown_class_alert,
+            &schema_root["prometheus_7957"]["normalized_schema"],
+            "prometheus_7957",
+        )
+        .unwrap();
+        assert_eq!(normalized["kafka_topic"], "prometheus_1009");
+    }
+
+    #[test]
     fn generates_one_alert_that_matches_act_and_spectrum_lookups() {
-        let input: Value =
-            serde_json::from_str(include_str!("../input/Promethus_input.json")).unwrap();
+        let input = sample_input();
         let schema_root: Value =
             serde_json::from_str(include_str!("Promethus_schema.json")).unwrap();
         let act_records = [json!({"class": 7957, "endclass_name": "MATCHED_ALERT"})];
@@ -960,8 +1219,7 @@ mod tests {
 
     #[test]
     fn generates_topic_from_an_act_class_without_a_named_schema() {
-        let input: Value =
-            serde_json::from_str(include_str!("../input/Promethus_input.json")).unwrap();
+        let input = sample_input();
         let schema_root: Value =
             serde_json::from_str(include_str!("Promethus_schema.json")).unwrap();
         let act_records = [json!({"class": 1234, "endclass_name": "MATCHED_ALERT"})];
