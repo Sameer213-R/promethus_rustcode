@@ -9,11 +9,11 @@ project folder or from `src/`:
 cargo run --release
 ```
 
-By default, it reads `src/Promethus_input.json` and
-`src/Promethus_schema.json`, then writes `Promethus_output.json` in the
-project folder. File paths in `PROMETHEUS_INPUT_FILE`,
-`PROMETHEUS_SCHEMA_FILE`, and `OUTPUT_FILE` can be used to change these
-locations. Relative paths start from the project folder.
+By default, it reads every top-level `.json` file in the `input/` directory,
+combines their alerts, and writes `output/Promethus_output.json`. Set
+`PROMETHEUS_INPUT_FILE` to a JSON file or a directory to change the input.
+`PROMETHEUS_SCHEMA_FILE` and `OUTPUT_FILE` can override the schema and output
+paths. Relative paths start from the project folder.
 
 ## Why DynamoDB field names are changed
 
@@ -67,8 +67,9 @@ cargo run --release -- --generate-matched-input
 ```
 
 This creates `src/Promethus_matched_input.json`. It keeps the original input
-file unchanged and creates one alert whose name and node match table rows.
-It also adds the topic needed to calculate the class.
+files unchanged and creates one alert whose name and node match table rows.
+For a directory input, the first JSON file in filename order is used as the
+sample template. The sample also adds the topic needed to calculate the class.
 
 Run the program with that sample and write a separate output:
 

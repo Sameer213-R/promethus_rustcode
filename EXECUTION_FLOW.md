@@ -1,25 +1,27 @@
 # Execution flow and output field mapping
 
-This note explains how `cargo run --release` turns the alert input and the two
+This note explains how `cargo run --release` turns the alert inputs and the two
 DynamoDB tables into Netcool event JSON.
 
 ## Files and configuration
 
-- Input alerts: [`input/Promethus_input.json`](input/Promethus_input.json)
+- Input alerts: all top-level `.json` files in [`input/`](input/)
 - Field mappings and SQL: [`src/Promethus_schema.json`](src/Promethus_schema.json)
 - Generated events: [`output/Promethus_output.json`](output/Promethus_output.json)
 - Main implementation: [`src/main.rs`](src/main.rs)
 - AWS region and table names are read from `.env`. The program treats table 1
   as the ACT/alarm table and table 2 as the Spectrum node table.
 
-The paths can be overridden with `PROMETHEUS_INPUT_FILE`,
-`PROMETHEUS_SCHEMA_FILE`, and `OUTPUT_FILE`.
+`PROMETHEUS_INPUT_FILE` can point to either one JSON file or a directory of
+JSON files. The schema and output paths can be overridden with
+`PROMETHEUS_SCHEMA_FILE` and `OUTPUT_FILE`.
 
 ## Processing steps
 
-At startup the program loads `.env`, reads the input and schema JSON, and
-checks that the input has an `alerts` array. The data-processing flow then
-begins by building DataFusion tables from DynamoDB:
+At startup the program loads `.env`, reads every top-level `.json` file in the
+input directory in filename order, and combines their `alerts` arrays. A
+single JSON file can also be selected with `PROMETHEUS_INPUT_FILE`. The
+data-processing flow then begins by building DataFusion tables from DynamoDB:
 
 1. **Scan DynamoDB.** It scans both configured tables, following pagination
    keys until each table is fully read.
@@ -44,9 +46,9 @@ begins by building DataFusion tables from DynamoDB:
    alert instance IP address.
 7. **Complete the Netcool event.** Missing standard event fields receive the
    defaults shown below. Fields that have no source mapping remain `null`.
-8. **Write output.** Each alert produces one event. The program writes all
-   events as a JSON array to `output/Promethus_output.json`, creating the
-   output directory if needed.
+8. **Write output.** Each alert from every input file produces one event. The
+   program writes all events together as a JSON array to
+   `output/Promethus_output.json`, creating the output directory if needed.
 
 The local CSV files are sample/reference data; `cargo run --release` reads the
 configured DynamoDB tables. The optional `--generate-matched-input` mode writes
@@ -168,8 +170,11 @@ The Spectrum lookup uses the resolved `Node` value to read the matching row.
 | `Tally` | `1` |
 | `ExpireTime`, `SuppressEscl`, `Poll`, `Type`, `OwnerUID`, `OwnerGID`, `Acknowledged`, `Serial`, `TicketPriority`, `FlexFlag`, `SevIncreaseTimeFlag`, `TicketFlag`, `TicketStatus`, `AlertPriority`, `Reannounce` | `0` |
 | `TNRID` | `10` |
+| `NTRID` | Empty string |
 | `QuietPeriod` | `1200` |
 | `OnTime`, `TicketTime`, `SevIncreaseTime` | `1970-01-01T00:00:00Z` |
+| `Own_Time` | `1970-01-01T01:00:00` |
+| `SevIncreaseTime_Flag`, `Fleeting`, `HighPriority`, `ReAnnotated` | `0` |
 | `EndClassStatus` | `BAU` when no enrichment value is supplied |
 | `OriginalSeverity` | Same value as `Severity` |
 | `NodeAlias`, `Location`, `NodeID` | Spectrum lookup value; fallback is the default in `src/main.rs` when lookup data is absent. |
